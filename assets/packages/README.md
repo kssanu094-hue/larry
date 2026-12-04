@@ -1,7 +1,7 @@
 # Larry 0.3.0
 
 A fast, keyboard-first, dark-mode PDF reader for Windows 10/11 and Linux (64-bit).
-Install steps for every system are in the main [README](../../README.md#download--install).
+Install steps for every system are in the main [README](../../README.md#install).
 
 **Downloads**
 - `linux/Larry_0.3.0_amd64.deb`: Linux Mint / Ubuntu / Debian.
