@@ -67,6 +67,8 @@ export interface Settings {
   ui_theme: 'dark' | 'light' | 'system';
   /** Interface scale in [0.8, 1.5] */
   ui_scale: number;
+  /** Sharper text in dark/sepia pages (no soft, glassy colour fringes). On by default. */
+  sharp_text: boolean;
 }
 
 export interface OpenFileResult {

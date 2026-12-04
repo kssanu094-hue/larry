@@ -5,6 +5,7 @@ import {
 } from '../lib/pdfjs';
 import { applySearchMarks, clearMarks, wordAtPoint } from '../viewer/textMarks';
 import { PAGE_BG } from '../viewer/readingModes';
+import { useStore } from '../lib/store';
 import type { RenderQueue } from '../viewer/renderQueue';
 
 interface Props {
@@ -40,7 +41,8 @@ const PageViewInner: React.FC<Props> = ({
   const priorityRef = useRef(priority);
   priorityRef.current = priority;
 
-  const wantKey = `${zoom}|${rotation}|${mode}`;
+  const sharp = useStore((s) => s.settings?.sharp_text ?? true);
+  const wantKey = `${zoom}|${rotation}|${mode}|${sharp}`;
   const textWantKey = `${zoom}|${rotation}`;
   const [canvasKey, setCanvasKey] = useState<string | null>(null);
   const [textKey, setTextKey] = useState<string | null>(null);
@@ -57,7 +59,7 @@ const PageViewInner: React.FC<Props> = ({
       handle = queue.add(priorityRef.current, async () => {
         if (token.cancelled) return;
         try {
-          const canvas = await renderPageCanvas(pdf, pageNumber, { zoom, rotation, mode }, token);
+          const canvas = await renderPageCanvas(pdf, pageNumber, { zoom, rotation, mode, sharp }, token);
           if (!canvas || token.cancelled) { freeCanvas(canvas); return; }
           canvas.dataset.testid = `page-canvas-${pageNumber}`;
           canvas.className = 'block';
@@ -81,7 +83,7 @@ const PageViewInner: React.FC<Props> = ({
       handle?.cancel();
       cancelToken(token);
     };
-  }, [pdf, pageNumber, zoom, rotation, mode, render, wantKey, canvasKey, queue]);
+  }, [pdf, pageNumber, zoom, rotation, mode, sharp, render, wantKey, canvasKey, queue]);
 
   // ---- text layer: built after the canvas, at idle time ----
   useEffect(() => {

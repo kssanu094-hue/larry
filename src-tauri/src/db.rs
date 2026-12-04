@@ -109,6 +109,8 @@ pub struct Settings {
   pub ui_theme: String,
   /// Interface scale factor, in [0.8, 1.5].
   pub ui_scale: f64,
+  /// Sharper text in dark/sepia pages (no soft, glassy colour fringes). On by default.
+  pub sharp_text: bool,
 }
 
 impl Default for Settings {
@@ -124,6 +126,7 @@ impl Default for Settings {
       keymap: "{}".into(),
       ui_theme: "dark".into(),
       ui_scale: 1.0,
+      sharp_text: true,
     }
   }
 }
@@ -147,6 +150,7 @@ impl Settings {
         "keymap" => s.keymap = row.1,
         "ui_theme" => s.ui_theme = row.1,
         "ui_scale" => s.ui_scale = row.1.parse().unwrap_or(1.0),
+        "sharp_text" => s.sharp_text = row.1 != "0",
         _ => {}
       }
     }
@@ -189,6 +193,7 @@ impl Settings {
         _ => d.ui_theme.clone(),
       },
       ui_scale: if self.ui_scale.is_finite() { self.ui_scale.clamp(0.8, 1.5) } else { d.ui_scale },
+      sharp_text: self.sharp_text,
     }
   }
 
@@ -206,6 +211,7 @@ impl Settings {
       ("keymap", s.keymap.clone()),
       ("ui_theme", s.ui_theme.clone()),
       ("ui_scale", s.ui_scale.to_string()),
+      ("sharp_text", if s.sharp_text { "1" } else { "0" }.to_string()),
     ];
     for (k, v) in pairs {
       conn.execute(
@@ -325,6 +331,15 @@ mod tests {
     let loaded = Settings::load(&conn).unwrap();
     assert_eq!(loaded.ui_theme, "light");
     assert_eq!(loaded.ui_scale, 1.25);
+  }
+
+  #[test]
+  fn sharp_text_is_on_by_default_and_can_be_turned_off() {
+    let conn = temp_db();
+    assert!(Settings::load(&conn).unwrap().sharp_text);
+    let s = Settings { sharp_text: false, ..Settings::default() };
+    s.save(&conn).unwrap();
+    assert!(!Settings::load(&conn).unwrap().sharp_text);
   }
 
   /// Amber stored by 0.1.0 becomes violet exactly once; amber chosen afterwards stays amber.

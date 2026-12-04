@@ -196,6 +196,18 @@ export const SettingsModal: React.FC = () => {
                       <option value={0}>Light</option><option value={1}>Dark</option><option value={2}>Sepia</option>
                     </select>
                   </Field>
+                  <Group label="Dark & sepia text" labelId="sharp-label" hint="Sharp removes the soft, glassy colour edges around text in dark and sepia. Soft uses less memory.">
+                    <div className="flex" role="group" aria-labelledby="sharp-label" data-testid="setting-sharp-text">
+                      {([true, false] as const).map((on, i) => (
+                        <button key={String(on)} type="button" aria-pressed={draft.sharp_text === on}
+                          className={`retro-btn ${draft.sharp_text === on ? 'on' : ''}`}
+                          style={{ borderRadius: i === 0 ? '3px 0 0 3px' : '0 3px 3px 0', marginLeft: i ? -1 : 0 }}
+                          onClick={() => patch({ sharp_text: on })} data-testid={`sharp-text-${on ? 'on' : 'off'}`}>
+                          {on ? 'Sharp' : 'Soft'}
+                        </button>
+                      ))}
+                    </div>
+                  </Group>
                   <Group label="Theme" labelId="theme-label" hint="System follows Windows light or dark.">
                     <div className="flex" role="group" aria-labelledby="theme-label" data-testid="setting-theme">
                       {(['dark', 'light', 'system'] as const).map((t, i) => (

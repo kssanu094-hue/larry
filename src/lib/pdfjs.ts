@@ -78,6 +78,8 @@ export interface RenderOptions {
   mode?: ReadingMode;
   /** Device pixel ratio cap; defaults to window.devicePixelRatio (max 2). */
   dpr?: number;
+  /** Sharper dark/sepia text (supersampling + grayscale antialiasing). Default true. */
+  sharp?: boolean;
 }
 
 export interface RenderToken {
@@ -106,7 +108,7 @@ export function freeCanvas(canvas: HTMLCanvasElement | null | undefined): void {
 export async function renderPageCanvas(
   pdf: PdfDoc,
   pageNumber: number,
-  { zoom, rotation = 0, mode = 'light', dpr }: RenderOptions,
+  { zoom, rotation = 0, mode = 'light', dpr, sharp = true }: RenderOptions,
   token: RenderToken,
 ): Promise<HTMLCanvasElement | null> {
   const page = await pdf.getPage(pageNumber);
@@ -117,7 +119,7 @@ export async function renderPageCanvas(
   // by supersampleFactor so a zoomed-in page can't allocate hundreds of MB.
   // Light mode keeps the native DPR for speed — fringes are invisible on white.
   const base = page.getViewport({ scale: zoom * baseRatio, rotation });
-  const ratio = mode !== 'light' ? baseRatio * supersampleFactor(base.width * base.height) : baseRatio;
+  const ratio = mode !== 'light' && sharp ? baseRatio * supersampleFactor(base.width * base.height) : baseRatio;
   const viewport = page.getViewport({ scale: zoom * ratio, rotation });
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width);
@@ -126,7 +128,7 @@ export async function renderPageCanvas(
   // `-webkit-font-smoothing` (which suppresses the LCD fringes on the flipped
   // glyphs PDF.js draws) for canvases that are attached at paint time. See
   // canvasStaging.ts. Detached again before the bitmap is handed back.
-  canvasStaging().appendChild(canvas);
+  if (sharp) canvasStaging().appendChild(canvas);
   try {
     const transform = mode !== 'light';
     const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: transform });
