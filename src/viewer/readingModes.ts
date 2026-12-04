@@ -19,6 +19,16 @@ export type RGB = [number, number, number];
 export interface Palette { paper: RGB; ink: RGB; invert: boolean }
 
 /** Dark page and text colours (contrast about 11.5:1, not 21:1). */
+/** Dark/sepia pages render at up to 2x resolution (supersampling) to remove WebKit's LCD
+ *  colour fringes, but never past this many pixels per page canvas (~64 MB RGBA). */
+export const MAX_SUPERSAMPLED_PIXELS = 16_000_000;
+
+/** Extra render scale (1 to 2) for a dark/sepia page whose normal canvas has `basePixels`. */
+export function supersampleFactor(basePixels: number): number {
+  if (!(basePixels > 0)) return 1;
+  return Math.max(1, Math.min(2, Math.sqrt(MAX_SUPERSAMPLED_PIXELS / basePixels)));
+}
+
 export const DARK: Palette = { paper: [27, 22, 34], ink: [230, 223, 242], invert: true };
 export const SEPIA: Palette = { paper: [244, 236, 216], ink: [60, 47, 32], invert: false };
 
@@ -42,7 +52,7 @@ function luts(p: Palette): [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedAr
     const paperC = p.paper[c];
     const inkC = p.ink[c];
     for (let v = 0; v < 256; v++) {
-      const t = v / 255; // 0 = paper, 1 = ink in inverted domain
+      const t = v / 255; // 0 = ink, 1 = paper (v = 255 is paper)
       const gamma = 1.5; // >1 pushes edge pixels toward ink, away from paper
       const boosted = Math.pow(t, gamma);
       lut[v] = inkC + (paperC - inkC) * boosted;

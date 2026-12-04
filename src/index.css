@@ -160,6 +160,7 @@ html, body, #root {
   font-size: 13px;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  touch-action: pan-x pan-y; /* touchscreen pinch must not zoom the whole app */
 }
 #root { display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; }

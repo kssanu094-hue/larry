@@ -12,7 +12,7 @@ import { findHits } from '../viewer/search';
 import { setActivePdf } from '../lib/pdfRegistry';
 import {
   anchorAt, buildLayout, currentPageAt, fitWidthZoom, pagesInRows, rowRange,
-  scrollForAnchor, scrollForPage, type Anchor, type Size,
+  scrollForAnchor, scrollForPage, wheelZoom, type Anchor, type Size,
 } from '../viewer/layout';
 import { RenderQueue } from '../viewer/renderQueue';
 import { viewer } from '../viewer/controller';
@@ -291,7 +291,7 @@ export const Viewer: React.FC<{ fileId: string }> = ({ fileId }) => {
       e.preventDefault();
       const cur = useStore.getState().files.find((f) => f.id === fileId);
       if (!cur) return;
-      const next = Math.min(4, Math.max(0.4, Math.round(cur.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1) * 100) / 100));
+      const next = wheelZoom(cur.zoom, e.deltaY);
       updateFile(fileId, { zoom: next, fitWidth: false });
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -305,6 +305,7 @@ export const Viewer: React.FC<{ fileId: string }> = ({ fileId }) => {
   // every event (which would lag, especially with supersampling in dark/sepia).
   useEffect(() => {
     let unlisten: (() => void) | null = null;
+    let disposed = false;
     let pendingZoom: number | null = null;
     let rafId: number | null = null;
     const applyPending = () => {
@@ -324,8 +325,9 @@ export const Viewer: React.FC<{ fileId: string }> = ({ fileId }) => {
       if (!rafId) {
         rafId = requestAnimationFrame(applyPending);
       }
-    }).then((u) => { unlisten = u; });
+    }).then((u) => { if (disposed) u(); else unlisten = u; });
     return () => {
+      disposed = true;
       unlisten?.();
       if (rafId) cancelAnimationFrame(rafId);
     };

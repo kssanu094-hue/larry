@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyReadingMode, DARK, isDocumentLike, regionStats, SEPIA, transformPixels,
+  applyReadingMode, DARK, isDocumentLike, MAX_SUPERSAMPLED_PIXELS, regionStats, SEPIA,
+  supersampleFactor, transformPixels,
 } from '../src/viewer/readingModes';
 
 function px(...rgb: number[][]): Uint8ClampedArray {
@@ -108,5 +109,28 @@ describe('phone-camera scans (warm paper, shading, highlighter)', () => {
     expect(isDocumentLike(regionStats(photo, 120, { x: 0, y: 0, width: 120, height: 120 }))).toBe(false);
     const sky = fill(120, 120, (x, y) => [120 + y, 170 + (y >> 1), 235]); // bright blue sky
     expect(isDocumentLike(regionStats(sky, 120, { x: 0, y: 0, width: 120, height: 120 }))).toBe(false);
+  });
+});
+
+describe('dark/sepia supersampling budget', () => {
+  // A US Letter page is 612 x 792 pt; canvas pixels = (612 * scale) * (792 * scale).
+  const letter = (scale: number) => 612 * scale * 792 * scale;
+
+  it('renders a normal page at the full 2x', () => {
+    expect(supersampleFactor(letter(2))).toBe(2); // 100% zoom on a HiDPI screen
+  });
+
+  it('caps a zoomed-in page so its canvas stays within the pixel budget', () => {
+    const base = letter(4 * 2); // 400% zoom on a HiDPI screen
+    const f = supersampleFactor(base);
+    expect(f).toBe(1); // already over budget: no supersampling (uncapped would be ~500 MB)
+    const mid = letter(1.5 * 2); // 150% zoom on a HiDPI screen
+    expect(mid * supersampleFactor(mid) ** 2).toBeLessThanOrEqual(MAX_SUPERSAMPLED_PIXELS + 1);
+    expect(supersampleFactor(mid)).toBeGreaterThan(1);
+  });
+
+  it('ignores empty or invalid sizes', () => {
+    expect(supersampleFactor(0)).toBe(1);
+    expect(supersampleFactor(NaN)).toBe(1);
   });
 });

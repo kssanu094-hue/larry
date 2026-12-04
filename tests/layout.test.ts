@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   anchorAt, buildLayout, currentPageAt, fitWidthZoom, pagesInRows, rowAt, rowRange,
-  scrollForAnchor, scrollForPage,
+  scrollForAnchor, scrollForPage, wheelZoom,
 } from '../src/viewer/layout';
 
 const A4 = { width: 595, height: 842 };
@@ -64,5 +64,25 @@ describe('viewer layout', () => {
     expect(fitWidthZoom(595, 3000)).toBe(1.75);
     expect(fitWidthZoom(595, 100)).toBe(0.5);
     expect(fitWidthZoom(595, 1500, true)).toBeCloseTo(1500 / (595 * 2 + 16), 2);
+  });
+});
+
+describe('Ctrl+wheel / touchpad pinch zoom', () => {
+  it('a mouse-wheel notch still zooms 10% in or out', () => {
+    expect(wheelZoom(1, -100)).toBe(1.1);
+    expect(wheelZoom(1, 100)).toBeCloseTo(1 / 1.1, 3);
+  });
+
+  it('a touchpad pinch (many small deltas) zooms smoothly instead of 10% per event', () => {
+    let z = 1;
+    for (let i = 0; i < 20; i++) z = wheelZoom(z, -2); // fingers spread a little
+    expect(z).toBeGreaterThan(1.03);
+    expect(z).toBeLessThan(1.05); // old code: 1.1^20 = 6.7x, clamped to 4
+  });
+
+  it('a single huge delta counts as one notch, and zoom stays within 40%–400%', () => {
+    expect(wheelZoom(1, -5000)).toBe(1.1);
+    expect(wheelZoom(3.9, -100)).toBe(4);
+    expect(wheelZoom(0.41, 100)).toBe(0.4);
   });
 });

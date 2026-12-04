@@ -3,7 +3,7 @@ import {
   type PDFDocumentProxy, type PDFPageProxy, type PageViewport,
 } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
-import { applyReadingMode, DARK, SEPIA } from '../viewer/readingModes';
+import { applyReadingMode, DARK, SEPIA, supersampleFactor } from '../viewer/readingModes';
 import { canvasStaging } from './canvasStaging';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -112,10 +112,12 @@ export async function renderPageCanvas(
   const page = await pdf.getPage(pageNumber);
   if (token.cancelled) return null;
   const baseRatio = Math.min(dpr ?? (window.devicePixelRatio || 1), 2);
-  // Dark/sepia modes render at 2x (supersampling): CSS downscaling then produces
-  // crisp text edges and naturally averages out LCD subpixel chromatic fringes.
+  // Dark/sepia modes render at up to 2x (supersampling): CSS downscaling then produces
+  // crisp text edges and naturally averages out LCD subpixel chromatic fringes. Capped
+  // by supersampleFactor so a zoomed-in page can't allocate hundreds of MB.
   // Light mode keeps the native DPR for speed — fringes are invisible on white.
-  const ratio = mode !== 'light' ? Math.min(baseRatio * 2, 4) : baseRatio;
+  const base = page.getViewport({ scale: zoom * baseRatio, rotation });
+  const ratio = mode !== 'light' ? baseRatio * supersampleFactor(base.width * base.height) : baseRatio;
   const viewport = page.getViewport({ scale: zoom * ratio, rotation });
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width);

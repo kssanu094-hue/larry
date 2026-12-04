@@ -138,3 +138,11 @@ export function fitWidthZoom(baseWidth: number, availableWidth: number, double =
   const z = availableWidth / contentWidth;
   return Math.round(Math.max(min, Math.min(max, z)) * 1000) / 1000;
 }
+
+/** Zoom after one Ctrl+wheel event (a touchpad pinch arrives as many of these). A mouse
+ *  notch (deltaY ±100) steps 10%; the small deltas of a pinch give small steps, so the
+ *  page follows the fingers instead of jumping 10% per event. */
+export function wheelZoom(zoom: number, deltaY: number, min = 0.4, max = 4): number {
+  const notch = Math.max(-100, Math.min(100, deltaY)) / 100;
+  return Math.min(max, Math.max(min, Math.round(zoom * 1.1 ** -notch * 1000) / 1000));
+}
