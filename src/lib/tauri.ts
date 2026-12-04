@@ -34,6 +34,14 @@ export async function onOpenFile(cb: (path: string) => void): Promise<() => void
   return listen<string>('open-file', (event) => cb(event.payload));
 }
 
+/** Fired on Linux when the user pinches on a PDF page. `ratio` is the gesture
+   scale delta (1.0 = no change). The Rust side suppresses WebKit's native frame
+   zoom and re-emits the gesture here so the page zooms instead of the window. */
+export const onPinch = async (cb: (ratio: number) => void): Promise<() => void> => {
+  const { listen } = await import('@tauri-apps/api/event');
+  return listen<number>('pinch', (event) => cb(event.payload));
+};
+
 export async function onDragDrop(cb: (paths: string[]) => void): Promise<() => void> {
   const { getCurrentWebview } = await import('@tauri-apps/api/webview');
   return getCurrentWebview().onDragDropEvent((event) => {

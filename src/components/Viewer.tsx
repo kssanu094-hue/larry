@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SearchHit, ViewState } from '../types';
 import { pageRequestFor, useStore } from '../lib/store';
-import { readPdfBytes } from '../lib/tauri';
+import { onPinch, readPdfBytes } from '../lib/tauri';
 import { getPageText, loadPdf, readingMode, type PdfDoc } from '../lib/pdfjs';
 import { PageView } from './PageView';
 import { SearchBar } from './SearchBar';
@@ -296,6 +296,39 @@ export const Viewer: React.FC<{ fileId: string }> = ({ fileId }) => {
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
+  }, [fileId, updateFile]);
+
+  // Pinch zooms the page (Linux only; on other platforms the native gesture is
+  // left alone). The Rust side suppresses WebKit's whole-frame pinch zoom and
+  // re-emits the gesture here as `ratio` (1.0 = no change). Updates are batched
+  // on requestAnimationFrame so a rapid gesture doesn't trigger a re-render on
+  // every event (which would lag, especially with supersampling in dark/sepia).
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    let pendingZoom: number | null = null;
+    let rafId: number | null = null;
+    const applyPending = () => {
+      if (pendingZoom !== null) {
+        updateFile(fileId, { zoom: pendingZoom, fitWidth: false });
+        pendingZoom = null;
+      }
+      rafId = null;
+    };
+    onPinch((ratio) => {
+      if (Math.abs(ratio - 1) < 0.005) return; // ignore noise
+      const cur = useStore.getState().files.find((f) => f.id === fileId);
+      if (!cur) return;
+      const next = Math.min(4, Math.max(0.4, Math.round(cur.zoom * ratio * 100) / 100));
+      if (Math.abs(next - cur.zoom) < 0.004) return;
+      pendingZoom = next;
+      if (!rafId) {
+        rafId = requestAnimationFrame(applyPending);
+      }
+    }).then((u) => { unlisten = u; });
+    return () => {
+      unlisten?.();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [fileId, updateFile]);
 
   // ---------- search ----------

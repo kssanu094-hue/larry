@@ -35,8 +35,18 @@ function luts(p: Palette): [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedAr
   const out: Uint8ClampedArray[] = [];
   for (let c = 0; c < 3; c++) {
     const lut = new Uint8ClampedArray(256);
-    // v = 255 means "paper" in the (possibly inverted) lightness domain.
-    for (let v = 0; v < 256; v++) lut[v] = p.ink[c] + ((p.paper[c] - p.ink[c]) * v) / 255;
+    // Build curve: paper colour (255) stays paper, 0 maps to ink, midtones are
+    // stretched to improve contrast on edge pixels. gamma > 1 pushes anti-aliased
+    // edge pixels further away from the paper colour, preserving stroke definition
+    // on dark backgrounds where faint pixels would otherwise wash out.
+    const paperC = p.paper[c];
+    const inkC = p.ink[c];
+    for (let v = 0; v < 256; v++) {
+      const t = v / 255; // 0 = paper, 1 = ink in inverted domain
+      const gamma = 1.5; // >1 pushes edge pixels toward ink, away from paper
+      const boosted = Math.pow(t, gamma);
+      lut[v] = inkC + (paperC - inkC) * boosted;
+    }
     out.push(lut);
   }
   return out as [Uint8ClampedArray, Uint8ClampedArray, Uint8ClampedArray];

@@ -38,6 +38,10 @@ keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", features = ["sync-secret-service"] }
+# WebKitGTK is used in src-tauri/src/lib.rs to suppress the native pinch/page
+# zoom gestures on Linux. WebKitGTK's dev headers (libwebkit2gtk-4.1-dev) are
+# required to build this target on Linux.
+webkit2gtk = "3.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }

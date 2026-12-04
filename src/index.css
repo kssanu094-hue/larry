@@ -258,6 +258,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background-image: radial-gradient(var(--well-dot) 1px, transparent 1px);
   background-size: 18px 18px;
 }
+/* WebKitGTK paints PDF.js glyphs (drawn under a flipped Y transform) with LCD
+   subpixel antialiasing; on the dark and sepia palettes those fringes read as a
+   soft, glassy halo around the text. Grayscale antialiasing removes them. */
+canvas { -webkit-font-smoothing: antialiased; }
 .page { box-shadow: 0 0 0 1px var(--edge), 4px 4px 0 var(--page-shadow); }
 .page-dark { box-shadow: 0 0 0 1px var(--edge), 0 0 0 2px var(--page-ring), 4px 4px 0 var(--page-shadow-dark); }
 .page-dark { --page-num: var(--page-num-dark); --word-hit: var(--word-hit-dark); }

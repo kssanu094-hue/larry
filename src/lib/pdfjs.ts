@@ -4,6 +4,7 @@ import {
 } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { applyReadingMode, DARK, SEPIA } from '../viewer/readingModes';
+import { canvasStaging } from './canvasStaging';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -66,7 +67,9 @@ export type ReadingMode = 'light' | 'dark' | 'sepia';
 
 /** File darkMode number (0 off, 1 dark, 2 sepia) -> reading mode. */
 export function readingMode(darkMode: number): ReadingMode {
-  return darkMode === 1 ? 'dark' : darkMode === 2 ? 'sepia' : 'light';
+  if (darkMode === 1) return 'dark';
+  if (darkMode === 2) return 'sepia';
+  return 'light';
 }
 
 export interface RenderOptions {
@@ -108,38 +111,52 @@ export async function renderPageCanvas(
 ): Promise<HTMLCanvasElement | null> {
   const page = await pdf.getPage(pageNumber);
   if (token.cancelled) return null;
-  const ratio = Math.min(dpr ?? (window.devicePixelRatio || 1), 2);
+  const baseRatio = Math.min(dpr ?? (window.devicePixelRatio || 1), 2);
+  // Dark/sepia modes render at 2x (supersampling): CSS downscaling then produces
+  // crisp text edges and naturally averages out LCD subpixel chromatic fringes.
+  // Light mode keeps the native DPR for speed — fringes are invisible on white.
+  const ratio = mode !== 'light' ? Math.min(baseRatio * 2, 4) : baseRatio;
   const viewport = page.getViewport({ scale: zoom * ratio, rotation });
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
-  const transform = mode !== 'light';
-  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: transform });
-  if (!ctx) throw new Error('Canvas 2D context unavailable');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Park the canvas in the document while it paints: WebKitGTK only honours
+  // `-webkit-font-smoothing` (which suppresses the LCD fringes on the flipped
+  // glyphs PDF.js draws) for canvases that are attached at paint time. See
+  // canvasStaging.ts. Detached again before the bitmap is handed back.
+  canvasStaging().appendChild(canvas);
   try {
-    const task = page.render({ canvas, viewport });
-    token.task = task;
-    await task.promise;
-  } catch (err: any) {
-    freeCanvas(canvas);
-    if (err?.name === 'RenderingCancelledException' || token.cancelled) return null;
-    throw err;
-  } finally {
-    token.task = null;
-  }
-  if (token.cancelled) { freeCanvas(canvas); return null; }
-
-  if (transform) {
-    let regions: ImageRegion[] = [];
-    try { regions = await getImageRegions(pdf, pageNumber, viewport); } catch { regions = []; }
+    const transform = mode !== 'light';
+    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: transform });
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    try {
+      const task = page.render({ canvas, viewport });
+      token.task = task;
+      await task.promise;
+    } catch (err: any) {
+      freeCanvas(canvas);
+      if (err?.name === 'RenderingCancelledException' || token.cancelled) return null;
+      throw err;
+    } finally {
+      token.task = null;
+    }
     if (token.cancelled) { freeCanvas(canvas); return null; }
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    applyReadingMode(img.data, canvas.width, canvas.height, mode === 'dark' ? DARK : SEPIA, regions);
-    ctx.putImageData(img, 0, 0);
+
+    if (transform) {
+      let regions: ImageRegion[] = [];
+      try { regions = await getImageRegions(pdf, pageNumber, viewport); } catch { regions = []; }
+      if (token.cancelled) { freeCanvas(canvas); return null; }
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      applyReadingMode(img.data, canvas.width, canvas.height, 
+        mode === 'dark' ? DARK : SEPIA, regions);
+      ctx.putImageData(img, 0, 0);
+    }
+    return canvas;
+  } finally {
+    canvas.remove();
   }
-  return canvas;
 }
 
 export interface ImageRegion { x: number; y: number; width: number; height: number }
