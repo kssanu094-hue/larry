@@ -2,9 +2,9 @@
 
 A keyboard-first PDF reader with a dark, old-school look, for Linux and Windows.
 
-![Larry showing a book in dark mode](docs/demo.gif)
+![Larry film: the window comes apart, then each feature in turn](docs/larry-film.webp)
 
-[Watch the 30-second video](docs/demo.mp4) (it has music)
+[Download the video with sound](https://github.com/kssanu094-hue/larry/raw/main/docs/larry-film.mp4) (30 seconds, 7 MB)
 
 Click a word and Larry shows what it means, using an offline WordNet dictionary that picks the sense fitting the sentence. You can switch between light, dark and sepia, search the book, view two pages side by side, or hide everything but the page. If you add your own API key, you can also ask an AI about the document. There is no account to create.
 
